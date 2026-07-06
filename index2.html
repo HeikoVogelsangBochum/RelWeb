@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>HEIKO VOGELSANG — Relationales System</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400&display=swap" rel="stylesheet"/>
+<style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    html, body { width: 100%; height: 100%; background:#060606; overflow:hidden; }
+    body { font-family:'Space Grotesk', sans-serif; color:#fff; }
+
+    /* Welcome Overlay */
+    #welcome-overlay {
+        position: fixed;
+        top: 0; left: 0; width: 100%; height: 100%;
+        background: #060606;
+        z-index: 1000;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        transition: opacity 0.8s ease, visibility 0.8s ease;
+    }
+    #welcome-overlay.hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+    }
+    .welcome-title {
+        font-size: 1.8rem;
+        font-weight: 300;
+        letter-spacing: 0.15em;
+        margin-bottom: 10px;
+        text-align: center;
+    }
+    .welcome-subtitle {
+        font-size: 0.9rem;
+        color: #666;
+        letter-spacing: 0.2em;
+        margin-bottom: 60px;
+        text-align: center;
+    }
+    .lang-options {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        align-items: center;
+    }
+    @media (min-width: 600px) {
+        .lang-options { flex-direction: row; gap: 30px; }
+    }
+    .lang-btn {
+        background: transparent;
+        border: 1px solid #333;
+        color: #888;
+        padding: 12px 24px;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 0.75rem;
+        letter-spacing: 0.12em;
+        cursor: pointer;
+        transition: all 0.4s ease;
+    }
+    .lang-btn:hover {
+        border-color: #fff;
+        color: #fff;
+        background: rgba(255,255,255,0.03);
+    }
+
+    /* Persistent Language Toggle */
+    #lang-toggle {
+        position: fixed;
+        top: 0; right: 0;
+        width: 65px; height: 65px;
+        background: rgba(15, 15, 15, 0.85);
+        border-bottom-left-radius: 100%;
+        border-left: 1px solid #222;
+        border-bottom: 1px solid #222;
+        z-index: 100;
+        cursor: pointer;
+        display: none;
+        justify-content: flex-end;
+        align-items: flex-start;
+        padding-top: 14px;
+        padding-right: 14px;
+        transition: all 0.3s ease;
+    }
+    #lang-toggle:hover {
+        background: rgba(255, 255, 255, 0.05);
+        border-color: #555;
+    }
+    #lang-toggle svg {
+        opacity: 0.6;
+        transition: opacity 0.3s;
+    }
+    #lang-toggle:hover svg {
+        opacity: 1;
+    }
+
+    /* Language Dropdown Menu */
+    #lang-dropdown {
+        position: fixed;
+        top: 75px; right: 20px;
+        background: rgba(10,10,10,0.95);
+        border: 1px solid #333;
+        display: none;
+        flex-direction: column;
+        z-index: 101;
+        backdrop-filter: blur(15px);
+        box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+    }
+    .lang-drop-item {
+        padding: 12px 20px;
+        font-size: 0.7rem;
+        letter-spacing: 0.15em;
+        color: #888;
+        cursor: pointer;
+        transition: all 0.3s;
+        text-align: center;
+    }
+    .lang-drop-item:hover {
+        color: #fff;
+        background: rgba(255,255,255,0.05);
+    }
+
+    /* Main Layout */
+    #container { position:absolute; top:0; left:0; width:100%; height:100%; z-index: 1; }
+    #labels { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index: 5; }
+
+    #panel {
+        position:absolute;
+        bottom:30px; left:25px; right: 25px;
+        max-width:460px;
+        max-height: 35%;
+        background:rgba(10,10,10,0.95);
+        border:1px solid #333;
+        padding:25px;
+        display:none;
+        z-index: 20;
+        backdrop-filter: blur(15px);
+        box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    #title { font-size:1.3rem; margin-bottom:10px; font-weight: 400; letter-spacing: 0.05em; }
+    #desc { font-size:0.9rem; color:#aaa; line-height:1.5; }
+
+    #back-btn {
+        position: absolute;
+        top: 30px;
+        left: 25px;
+        padding: 10px 18px;
+        background: transparent;
+        border: 1px solid #555;
+        color: #fff;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 0.7rem;
+        letter-spacing: 0.1em;
+        cursor: pointer;
+        display: none;
+        z-index: 30;
+        transition: all 0.3s;
+    }
+    #back-btn:hover { background: #fff; color: #000; border-color: #fff; }
+
+    .label {
+        position:absolute;
+        font-size:0.7rem;
+        padding:6px 12px;
+        border:1px solid #333;
+        background:rgba(10,10,10,0.92);
+        white-space:nowrap;
+        color: #ffffff;
+        letter-spacing: 0.05em;
+        pointer-events: auto;
+        cursor: pointer;
+        transform: translate(-50%, -50%);
+    }
+    .label.biography-fixstar { border: 1px solid #d35400; }
+
+    .orbital-container {
+        position: absolute;
+        width: 220px;
+        height: 220px;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
+        display: none;
+    }
+    .orbital-svg {
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        transform-origin: center center;
+        animation: spinText 32s linear infinite;
+    }
+    @keyframes spinText {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+    .orbital-text {
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 10px;
+        fill: #ffffff;
+        letter-spacing: 0.14em;
+        pointer-events: auto;
+        cursor: pointer;
+        opacity: 0.85;
+        transition: fill 0.2s;
+    }
+    .orbital-text:hover { fill: #d35400; }
+    .orbital-path {
+        fill: none;
+        stroke: transparent;
+        stroke-width: 0;
+    }
+
+    #orientation-warning {
+        display: none;
+        position: fixed;
+        top: 0; left: 0; width: 100%; height: 100%;
+        background: #060606;
+        z-index: 9999;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        padding: 30px;
+        text-align: center;
+    }
+    #orientation-warning p { font-size: 0.85rem; letter-spacing: 0.1em; line-height: 1.6; color: #888; max-width: 300px; }
+    #orientation-warning .icon { font-size: 1.5rem; margin-bottom: 15px; color: #fff; }
+
+    @media (max-device-width: 960px) and (orientation: landscape) {
+        #orientation-warning { display: flex; }
+    }
+</style>
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+</head>
+<body>
+
+<div id="welcome-overlay">
+    <h1 class="welcome-title">HEIKO VOGELSANG</h1>
+    <div class="welcome-subtitle">RELATIONALES SYSTEM</div>
+    <div class="lang-options">
+        <button class="lang-btn" onclick="selectLanguage('en')">[ ENTER / ENGLISH ]</button>
+        <button class="lang-btn" onclick="selectLanguage('de')">[ BETRETEN / DEUTSCH ]</button>
+        <button class="lang-btn" onclick="selectLanguage('nl')">[ BINNENKOMEN / NEDERLANDS ]</button>
+        <button class="lang-btn" onclick="selectLanguage('es')">[ ENTRAR / ESPAÑOL ]</button>
+    </div>
+</div>
+
+<div id="lang-toggle" onclick="toggleLangMenu(event)">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="2" y1="12" x2="22" y2="12"></line>
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+    </svg>
+</div>
+
+<div id="lang-dropdown">
+    <div class="lang-drop-item" onclick="changeLanguageOnFly('en')">ENGLISH</div>
+    <div class="lang-drop-item" onclick="changeLanguageOnFly('de')">DEUTSCH</div>
+    <div class="lang-drop-item" onclick="changeLanguageOnFly('nl')">NEDERLANDS</div>
+    <div class="lang-drop-item" onclick="changeLanguageOnFly('es')">ESPAÑOL</div>
+</div>
+
+<div id="orientation-warning">
+    <div class="icon">↻</div>
+    <p id="warning-text"></p>
+</div>
+
+<div id="container"></div>
+<div id="labels"></div>
+<button id="back-btn"></button>
+
+<div id="panel">
+    <div id="title"></div>
+    <div id="desc"></div>
+</div>
+
+<script>
+let currentLang = 'en';
+let systemInstance = null;
+
+const UI_TEXT = {
+    en: { back: "← GO UP ONE LEVEL", warning: "SYSTEM OPTIMISED FOR PORTRAIT ASPECT.<br>PLEASE ROTATE YOUR DEVICE." },
+    de: { back: "← EBENE NACH OBEN", warning: "SYSTEM OPTIMIERT FÜR HOCHFORMAT.<br>BITTE DREHEN SIE IHR GERÄT." },
+    nl: { back: "← NIVEAU OMHOOG", warning: "SYSTEEM GEOPTIMALISEERD VOOR PORTRETMODUS.<br>DRAAI UW APPARAAT ALSUBBLIEFT." },
+    es: { back: "← SUBIR UN NIVEL", warning: "SISTEMA OPTIMIZADO PARA FORMATO VERTICAL.<br>POR FAVOR, GIRE SU DISPOSITIVO." }
+};
+
+const DATA = {
+    fixstar: {
+        id: "gravitation",
+        labels: { de: "ATELIER", en: "STUDIO", nl: "ATELIER", es: "ESTUDIO" },
+        color: 0xd35400,
+        size: 1.6,
+        position: [0, 0, 0],
+        descs: {
+            de: "Das Gravitationszentrum: Aktuelle Projekte, laufende Arbeiten und der Ort, an dem sich Form und Schmerz in Würde verwandeln.",
+            en: "The centre of gravity: Current projects, ongoing works, and the place where form and pain transform into dignity.",
+            nl: "Het zwaartepunt: Actuele projecten, lopende werken en de plek waar vorm und pain transformeren in waardigheid.",
+            es: "El centro de gravedad: Proyectos actuales, obras en curso y el lugar donde la forma y el dolor se transforman en dignidad."
+        },
+        moons: [
+            { labels: { de: "ENTWURF", en: "DRAFT", nl: "ONTWERP", es: "DISEÑO" }, descs: { de: "Die erste Skizze und konzeptionelle Anlage einer neuen Ordnung.", en: "The initial sketch and conceptual foundation of a new order.", nl: "De eerste schets en conceptuele opzet van eine neue orde.", es: "El boceto inicial und el planteamiento conceptual de un nuevo orden." }, orbitPosition: "top" },
+            { labels: { de: "SPUREN", en: "TRACES", nl: "SPOREN", es: "HUELLAS" }, descs: { de: "Hinterlassenschaften des physischen Schaffensprozesses.", en: "Remnants and indicators of the physical creative process.", nl: "Overblijfselen van het fysieke creatieproces.", es: "Vestigios del proceso de creación física." }, orbitPosition: "bottom" },
+            { labels: { de: "WERKBANK", en: "WORKBENCH", nl: "WERKBANK", es: "BANCO DE TRABAJO" }, descs: { de: "Der Ort der unmittelbaren, materiellen Transformation.", en: "The place of direct, material transformation.", nl: "De plek van directe, materiële transformatie.", es: "El lugar de la transformación material directa." }, orbitPosition: "top" },
+            { labels: { de: "FRAGMENT", en: "FRAGMENT", nl: "FRAGMENT", es: "FRAGMENTO" }, descs: { de: "Das unvollendete Stück auf dem Weg zum Ganzen.", en: "The unfinished piece on its journey towards the whole.", nl: "Het onvoltooide stuk op weg naar het geheel.", es: "La pieza inacabada en su camino hacia el todo." }, orbitPosition: "bottom" }
+        ]
+    },
+    planets: [
+        {
+            id: "wind",
+            labels: { de: "WIND", en: "WIND", nl: "WIND", es: "VIENTO" },
+            color: 0xe40303,
+            size: 1.0,
+            position: [-3, 2, 2],
+            descs: {
+                de: "Die treibende Kraft der In-situ-Installation. Hier begegnet der Betrachter der Stille und der Geste.",
+                en: "The driving force of the in-situ installation. Here, the viewer encounters silence and gesture.",
+                nl: "De drijvende kracht van de in-situ installatie. Hier ontmoet de toeschouwer de stilte en het gebaar.",
+                es: "La fuerza motriz de la instalación in situ. Aquí, el espectador encuentra el silencio y el gesto."
+            },
+            moons: [
+                { labels: { de: "RAUM", en: "SPACE", nl: "RUIMTE", es: "ESPACIO" }, descs: { de: "Die Architektur als Resonanzkörper der Kunst.", en: "Architecture acting as a resonance body for art.", nl: "De architectuur als resonantiebodem voor de kunst.", es: "La arquitectura como cuerpo de resonancia del arte." }, orbitPosition: "top" },
+                { labels: { de: "ORT", en: "PLACE", nl: "LOCATIE", es: "LUGAR" }, descs: { de: "Die Verankerung der Arbeit in der lokalen Realität.", en: "The anchoring of the artwork within the local reality.", nl: "De verankering van het werk in de lokale realiteit.", es: "El anclaje de la obra en la realidad local." }, orbitPosition: "bottom" },
+                { labels: { de: "GESTE", en: "GESTURE", nl: "GEBAAR", es: "GESTO" }, descs: { de: "Die physische Manifestation der Bewegung.", en: "The physical manifestation of movement.", nl: "De fysieke manifestation van de beweging.", es: "La manifestación física del movimiento." }, orbitPosition: "top" },
+                { labels: { de: "STILLE", en: "SILENCE", nl: "STILTE", es: "SILENCIO" }, descs: { de: "Der Moment des Innehaltens im Rotationszyklus.", en: "The moment of pausing within the rotational cycle.", nl: "Het moment van verstilling binnen de rotatiecyclus.", es: "El momento de pausa dentro del ciclo de rotación." }, orbitPosition: "bottom" }
+            ]
+        },
+        {
+            id: "transmutation",
+            labels: { de: "FORMEN", en: "FORMS", nl: "VORMEN", es: "FORMAS" },
+            color: 0xffed00,
+            size: 1.0,
+            position: [4, 1.5, -2],
+            descs: {
+                de: "Die Ästhetik des Materials: Chromatische Experimente zwischen Neon-PMMA und barocker Strenge.",
+                en: "The aesthetics of the material: Chromatic experiments between neon PMMA and Baroque rigidity.",
+                nl: "De esthetiek van het materiaal: Chromatische experimenten tussen neon-PMMA und barokke strengheid.",
+                es: "La estética del material: Experimentos cromáticos entre el PMMA neón y la rigidez barroca."
+            },
+            moons: [
+                { labels: { de: "OBERFLÄCHE", en: "SURFACE", nl: "OPPERVLAK", es: "SUPERFICIE" }, descs: { de: "Die Haut des Werkes im Dialog mit dem Licht.", en: "The skin of the artwork in dialogue with light.", nl: "De huid van het werk in dialoog met het licht.", es: "La piel de la obra en diálogo con la luz." }, orbitPosition: "top" },
+                { labels: { de: "PIGMENT", en: "PIGMENT", nl: "PIGMENT", es: "PIGMENTO" }, descs: { de: "Die Leuchtkraft als Bedeutungsträger.", en: "Luminosity acting as a carrier of meaning.", nl: "De lichtkracht als drager van betekenis.", es: "La luminosidad como portadora de significado." }, orbitPosition: "bottom" },
+                { labels: { de: "SCHICHTUNG", en: "LAYERING", nl: "GELAAGDHEID", es: "CAPAS" }, descs: { de: "Transluzenz, Autolacke und die Tiefe des Materials.", en: "Translucency, automotive lacquers, and the depth of the material.", nl: "Transludentie, autolakken en de diepte van het materiaal.", es: "Translucidez, pinturas de automoción y la profundidad del material." }, orbitPosition: "top" },
+                { labels: { de: "KANTE", en: "EDGE", nl: "RAND", es: "BORDE" }, descs: { de: "Die Präzision des Schnitts im post-digitalen Raum.", en: "The precision of the cut within post-digital space.", nl: "De precisie van de snede in de post-digitale ruimte.", es: "La precisión del corte en el espacio postdigital." }, orbitPosition: "bottom" }
+            ]
+        },
+        {
+            id: "parallaxe",
+            labels: { de: "ARCHIV", en: "ARCHIVE", nl: "ARCHIEF", es: "ARCHIVO" },
+            color: 0x008026,
+            size: 0.9,
+            position: [-4, -1, -3],
+            descs: {
+                de: "Das Fundament: Raster, Fundus und Katalogisierung des künstlerischen Wachstums.",
+                en: "The foundation: Grid, repository, and cataloguing of artistic growth.",
+                nl: "Het fundament: Raster, depot en catalogisering van artistieke groei.",
+                es: "El fundamento: Rejilla, depósito y catalogación del crecimiento artístico."
+            },
+            moons: [
+                { labels: { de: "RASTER", en: "GRID", nl: "RASTER", es: "REJILLA" }, descs: { de: "Das notwendige Gerüst für die Freiheit.", en: "The necessary framework for freedom.", nl: "Het noodzakelijke raamwerk voor de vrijheid.", es: "El armazón necesario para la libertad." }, orbitPosition: "top" },
+                { labels: { de: "FUNDUS", en: "REPOSITORY", nl: "DEPOT", es: "DEPÓSITO" }, descs: { de: "Das materielle Gedächtnis der vergangenen Zyklen.", en: "The material memory of past cycles.", nl: "Het materiële geheugen van voorgaande cycli.", es: "La memoria material de los ciclos pasados." }, orbitPosition: "bottom" },
+                { labels: { de: "KATALOG", en: "CATALOGUE", nl: "CATALOGUS", es: "CATÁLOGO" }, descs: { de: "Die systematische Erfassung und Kontextualisierung des Werkes.", en: "The systematic recording and contextualisation of the work.", nl: "De systematische registratie en contextualisering van het werk.", es: "El registro sistemático y la contextualización de la obra." }, orbitPosition: "top" },
+                { labels: { de: "ZEIT", en: "TIME", nl: "TIJD", es: "TIEMPO" }, descs: { de: "Transformationen entlang der chronologischen Achse.", en: "Transformations along the chronological axis.", nl: "Transformaties langs de chronologische as.", es: "Transformaciones a lo largo del eje cronológico." }, orbitPosition: "bottom" }
+            ]
+        },
+        {
+            id: "resonanz",
+            labels: { de: "WEGE", en: "PATHS", nl: "WEGEN", es: "CAMINOS" },
+            color: 0x004cff,
+            size: 0.9,
+            position: [2, -3, 3],
+            descs: {
+                de: "Die Biografie: Von der Mode zur freien Kunst. Ein stetiger Prozess der Selbstwerdung.",
+                en: "The biography: From fashion to fine art. A continuous process of self-becoming.",
+                nl: "De biografie: Van mode naar vrije kunst. Een continu proces van zelfwording.",
+                es: "La biografía: De la moda al arte libre. Un proceso continuo de auto-devenir."
+            },
+            moons: [
+                { labels: { de: "HERKUNFT", en: "ORIGIN", nl: "OORSPRONG", es: "ORIGEN" }, descs: { de: "Die Wurzeln in Handwerk und Modepraxis.", en: "Roots situated within craftsmanship and fashion practice.", nl: "De wortels in ambacht en modepraktijk.", es: "Las raíces en la artesanía y la práctica de la moda." }, orbitPosition: "top" },
+                { labels: { de: "MODE", en: "FASHION", nl: "MODE", es: "MODA" }, descs: { de: "Die textile Vergangenheit als formales Erbe.", en: "The textile past as a formal heritage.", nl: "Het textiele verleden als formeel erfgoed.", es: "El pasado textil como herencia formal." }, orbitPosition: "bottom" },
+                { labels: { de: "WANDEL", en: "TRANSFORMATION", nl: "VERANDERING", es: "TRANSFORMACIÓN" }, descs: { de: "Das Überschreiten starrer Identitäts-Gitter.", en: "The transcending of rigid identity frameworks.", nl: "Het overschrijden van rigide identiteitsrasters.", es: "La transgresión de los marcos rígidos de identidad." }, orbitPosition: "top" },
+                { labels: { de: "PRÄGUNG", en: "INFLUENCE", nl: "IMPRINT", es: "IMPRONTA" }, descs: { de: "Die inneren und äußeren Spuren der Biografie.", en: "The internal and external imprints of biography.", nl: "Die innerlijke en uiterlijke sporen van de biografie.", es: "Las huellas internas y externas de la biografía." }, orbitPosition: "bottom" }
+            ]
+        },
+        {
+            id: "diskurs",
+            labels: { de: "DIALOG", en: "DIALOGUE", nl: "DIALOOG", es: "DIÁLOGO" },
+            color: 0x732982,
+            size: 0.9,
+            position: [1, 4, -4],
+            descs: {
+                de: "Theoretische Reflexion: Texte, Stimmen und das Echo der Auseinandersetzung.",
+                en: "Theoretical reflection: Texts, voices, and the echo of critical discourse.",
+                nl: "Theoretische reflectie: Teksten, stemmen en de echo van het discours.",
+                es: "Reflexión teórica: Textos, voces y el eco del discurso crítico."
+            },
+            moons: [
+                { labels: { de: "TEXTE", en: "TEXTS", nl: "TEKSTEN", es: "TEXTOS" }, descs: { de: "Schriftliche Auseinandersetzung, Presse und Reflexion.", en: "Written analysis, press releases, and reflection.", nl: "Geschreven verhandelingen, pers en reflectie.", es: "Análisis escritos, prensa y reflexión." }, orbitPosition: "top" },
+                { labels: { de: "STIMMEN", en: "VOICES", nl: "STEMMEN", es: "VOCES" }, descs: { de: "Pressekritiken und der analytische Blick von außen.", en: "Press reviews and the analytical view from the outside.", nl: "Recensies en de analytische blik von buitenaf.", es: "Críticas de prensa y la mirada analítica desde el exterior." }, orbitPosition: "bottom" },
+                { labels: { de: "BRIEFE", en: "LETTERS", nl: "BRIEVEN", es: "CARTAS" }, descs: { de: "Der persönliche Austausch im professionellen Feld.", en: "Personal exchange within the professional field.", nl: "Persoonlijke uitwisseling binnen het professionele veld.", es: "El intercambio personal dentro dem ámbito profesional." }, orbitPosition: "top" },
+                { labels: { de: "ECHO", en: "ECHO", nl: "ECHO", es: "ECO" }, descs: { de: "Der Dialog zwischen Barock und Heute.", en: "The dialogue between the Baroque and the present day.", nl: "De dialoog tussen barok en heden.", es: "El diálogo entre el barroco y el presente." }, orbitPosition: "bottom" }
+            ]
+        }
+    ]
+};
+
+function selectLanguage(lang) {
+    currentLang = lang;
+    document.getElementById("back-btn").textContent = UI_TEXT[currentLang].back;
+    document.getElementById("warning-text").innerHTML = UI_TEXT[currentLang].warning;
+    
+    const overlay = document.getElementById("welcome-overlay");
+    overlay.classList.add("hidden");
+    
+    overlay.addEventListener('transitionend', () => {
+        overlay.style.display = 'none';
+    }, { once: true });
+    
+    systemInstance = new KosmosSystem();
+    document.getElementById("lang-toggle").style.display = "flex";
+}
+
+function toggleLangMenu(event) {
+    event.stopPropagation();
+    const dropdown = document.getElementById("lang-dropdown");
+    dropdown.style.display = dropdown.style.display === "flex" ? "none" : "flex";
+}
+
+function changeLanguageOnFly(lang) {
+    if (systemInstance) {
+        systemInstance.switchLanguage(lang);
+    }
+    document.getElementById("lang-dropdown").style.display = "none";
+}
+
+window.addEventListener("click", () => {
+    document.getElementById("lang-dropdown").style.display = "none";
+});
+
+class KosmosSystem {
+    constructor() {
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x060606);
+        this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        this.camera.position.set(0, 5, 18);
+
+        this.renderer = new THREE.WebGLRenderer({ antialias: true });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = 0.05;
+
+        this.nodes = [];
+        this.moons = [];
+        this.labelMap = new Map();
+        this.activeTweens = new Set();
+        this.vec = new THREE.Vector3();
+        this.isUserInteracting = false;
+        this.currentFocus = null;
+
+        this.controls.addEventListener('start', () => { this.isUserInteracting = true; });
+        this.controls.addEventListener('end', () => { this.isUserInteracting = false; });
+
+        this.initLights();
+        this.build();
+        this.setupEventListeners();
+        this.animate();
+    }
+
+    switchLanguage(lang) {
+        currentLang = lang;
+        document.getElementById("back-btn").textContent = UI_TEXT[currentLang].back;
+        document.getElementById("warning-text").innerHTML = UI_TEXT[currentLang].warning;
+        
+        if (this.currentFocus) {
+            const color = this.currentFocus.userData.isMoon ? "ffffff" : this.currentFocus.material.color.getHexString();
+            this.updatePanel(this.currentFocus.userData, color);
+        }
+        
+        this.labelMap.forEach((item, id) => {
+            if (item.isOrbital) {
+                const textEl = item.element.querySelector(".orbital-text textPath");
+                if (textEl) {
+                    textEl.textContent = item.mesh.userData.labels[currentLang];
+                }
+            } else {
+                item.element.textContent = item.mesh.userData.labels[currentLang];
+            }
+        });
+    }
+
+    initLights() {
+        this.scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+        const pl = new THREE.PointLight(0xffffff, 1);
+        pl.position.set(10, 10, 10);
+        this.scene.add(pl);
+    }
+
+    build() {
+        this.buildFixstar();
+        this.buildPlanets();
+        document.getElementById("container").appendChild(this.renderer.domElement);
+    }
+
+    createOrbitLine(planetMesh) {
+        const geometry = new THREE.BufferGeometry();
+        const points = [];
+        for (let i = 0; i <= 64; i++) {
+            points.push(new THREE.Vector3());
+        }
+        geometry.setFromPoints(points);
+
+        // Geänderte Basis-Deckkraft auf 0.25 (25%) für hervorragende Tageslicht-Sichtbarkeit
+        const material = new THREE.LineBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.25, 
+            depthWrite: false 
+        });
+
+        const line = new THREE.Line(geometry, material);
+        this.scene.add(line);
+        planetMesh.userData.orbitLine = line;
+    }
+
+    updateOrbitLines() {
+        const camDir = new THREE.Vector3();
+        this.camera.getWorldDirection(camDir);
+        const right = new THREE.Vector3().crossVectors(camDir, new THREE.Vector3(0,1,0)).normalize();
+        const up = new THREE.Vector3(0, 1, 0);
+
+        this.nodes.forEach(planetMesh => {
+            if (!planetMesh.userData.orbitLine) return;
+            const line = planetMesh.userData.orbitLine;
+
+            // Dynamische Opacity-Zustände angepasst an die Tageslicht-Optimierung
+            if (this.currentFocus === null) {
+                line.material.opacity = 0.25; // Erhöht auf 25% im Overview-Modus
+            } else if (this.currentFocus === planetMesh || (this.currentFocus.userData.isMoon && this.currentFocus.userData.parentId === planetMesh.userData.id)) {
+                line.material.opacity = 0.40; // Fokussierte Bahn bleibt deutlich akzentuiert
+            } else {
+                line.material.opacity = 0.03; // Inaktive Bahnen treten elegant zurück
+            }
+
+            const pPos = planetMesh.userData.absolutePos;
+            const orbitRadius = (planetMesh.userData.size || 1) * 2.2;
+            const positions = line.geometry.attributes.position.array;
+
+            for (let i = 0; i <= 64; i++) {
+                const angle = (i / 64) * Math.PI * 2;
+                const vertex = pPos.clone().add(
+                    right.clone().multiplyScalar(Math.cos(angle) * orbitRadius)
+                    .add(up.clone().multiplyScalar(Math.sin(angle) * orbitRadius * 0.5))
+                );
+                positions[i * 3] = vertex.x;
+                positions[i * 3 + 1] = vertex.y;
+                positions[i * 3 + 2] = vertex.z;
+            }
+            line.geometry.attributes.position.needsUpdate = true;
+        });
+    }
+
+    buildFixstar() {
+        const f = DATA.fixstar;
+        const mat = new THREE.MeshStandardMaterial({
+            color: f.color, emissive: f.color, emissiveIntensity: 0.4, transparent: true, opacity: 1
+        });
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 32), mat);
+        mesh.position.set(...f.position);
+        mesh.scale.setScalar(f.size);
+        mesh.userData = { ...f, isFix: true, absolutePos: new THREE.Vector3(...f.position) };
+        this.scene.add(mesh);
+        this.nodes.push(mesh);
+
+        this.createOrbitLine(mesh);
+
+        const label = this.createLabel(f.labels[currentLang], "biography-fixstar");
+        label.onclick = () => this.focusFixstar(mesh);
+        this.labelMap.set(f.id, { mesh, element: label, isOrbital: false });
+
+        if (f.moons) this.buildMoons(f);
+    }
+
+    buildPlanets() {
+        DATA.planets.forEach(planet => {
+            const mat = new THREE.MeshStandardMaterial({
+                color: planet.color, emissive: planet.color, emissiveIntensity: 0.2, transparent: true, opacity: 1
+            });
+            const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 32), mat);
+            mesh.position.set(...planet.position);
+            mesh.scale.setScalar(planet.size);
+            mesh.userData = { ...planet, isFix: false, absolutePos: new THREE.Vector3(...planet.position) };
+            this.scene.add(mesh);
+            this.nodes.push(mesh);
+
+            this.createOrbitLine(mesh);
+
+            const label = this.createLabel(planet.labels[currentLang]);
+            label.style.borderColor = "#" + mat.color.getHexString();
+            label.onclick = () => this.focusPlanet(mesh);
+            this.labelMap.set(planet.id, { mesh, element: label, isOrbital: false });
+
+            if (planet.moons) this.buildMoons(planet);
+        });
+    }
+
+    buildMoons(planet) {
+        const moonGeo = new THREE.SphereGeometry(1, 32, 32);
+        const topMoons = planet.moons.filter(m => m.orbitPosition === "top");
+        const bottomMoons = planet.moons.filter(m => m.orbitPosition === "bottom");
+
+        planet.moons.forEach((moon, i) => {
+            const mMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8, transparent: true, opacity: 0
+            });
+            const mMesh = new THREE.Mesh(moonGeo, mMat);
+            mMesh.scale.setScalar(0.32);
+            mMesh.userData = { 
+                ...moon, 
+                parentId: planet.id, 
+                isMoon: true, 
+                id: planet.id + "_m_" + i, 
+                index: i,
+                visited: false 
+            };
+            this.scene.add(mMesh);
+            this.moons.push(mMesh);
+
+            const isTop = moon.orbitPosition === "top";
+            const siblings = isTop ? topMoons : bottomMoons;
+            const siblingIndex = siblings.indexOf(moon);
+            const offsetPercentage = (siblingIndex + 1) * (100 / (siblings.length + 1));
+            const startOffset = `${offsetPercentage}%`;
+
+            const containerDiv = document.createElement("div");
+            containerDiv.className = "orbital-container";
+            const pathD = isTop ? "M 25,110 A 85,85 0 1,1 195,110" : "M 195,110 A 85,85 0 1,1 25,110";
+            
+            const moonLabel = moon.labels[currentLang];
+            containerDiv.innerHTML = `<svg class="orbital-svg" viewBox="0 0 220 220"><path id="path_${mMesh.userData.id}" class="orbital-path" d="${pathD}" /><text class="orbital-text"><textPath href="#path_${mMesh.userData.id}" startOffset="${startOffset}" text-anchor="middle">${moonLabel}</textPath></text></svg>`;
+            
+            document.getElementById("labels").appendChild(containerDiv);
+            this.labelMap.set(mMesh.userData.id, { mesh: mMesh, element: containerDiv, isOrbital: true });
+            containerDiv.querySelector(".orbital-text").onclick = (e) => { e.stopPropagation(); this.focusMoon(mMesh); };
+        });
+    }
+
+    createLabel(text, cls = "") {
+        const label = document.createElement("div");
+        label.className = `label ${cls}`;
+        label.textContent = text;
+        document.getElementById("labels").appendChild(label);
+        return label;
+    }
+
+    setupEventListeners() {
+        this.renderer.domElement.addEventListener("pointerdown", (e) => {
+            if (e.target.tagName === "text" || e.target.tagName === "textPath" || e.target.className.includes("label")) return;
+            const mouse = new THREE.Vector2(((e.clientX - this.renderer.domElement.getBoundingClientRect().left) / window.innerWidth) * 2 - 1, -((e.clientY - this.renderer.domElement.getBoundingClientRect().top) / window.innerHeight) * 2 + 1);
+            const raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(mouse, this.camera);
+            const hits = raycaster.intersectObjects([...this.nodes, ...this.moons]);
+            if (hits.length > 0) {
+                const obj = hits[0].object;
+                if (obj.userData.isMoon) this.focusMoon(obj);
+                else if (obj.userData.isFix) this.focusFixstar(obj);
+                else this.focusPlanet(obj);
+            }
+        });
+        document.getElementById("back-btn").onclick = () => this.resetView();
+        window.addEventListener("resize", () => {
+            this.camera.aspect = window.innerWidth / window.innerHeight;
+            this.camera.updateProjectionMatrix();
+            this.renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    }
+
+    addTween(tween) { this.activeTweens.add(tween); tween.onComplete(() => this.activeTweens.delete(tween)); tween.start(); }
+    clearTweens() { this.activeTweens.forEach(t => t.stop()); this.activeTweens.clear(); }
+
+    updatePanel(userData, color) {
+        document.getElementById("title").textContent = userData.labels[currentLang];
+        document.getElementById("title").style.color = color ? "#" + color : "#fff";
+        document.getElementById("desc").textContent = userData.descs[currentLang];
+        document.getElementById("panel").style.display = "block";
+    }
+
+    focusFixstar(mesh) {
+        this.clearTweens();
+        this.currentFocus = mesh;
+        document.getElementById("back-btn").style.display = "block";
+        const camPos = mesh.userData.absolutePos.clone().add(new THREE.Vector3(0, 0, 10));
+        this.addTween(new TWEEN.Tween(this.camera.position).to(camPos, 1000));
+        this.addTween(new TWEEN.Tween(this.controls.target).to(mesh.userData.absolutePos, 1000));
+        this.nodes.forEach(m => this.addTween(new TWEEN.Tween(m.material).to({opacity: m === mesh ? 1 : 0.05}, 500)));
+        this.updatePanel(mesh.userData, mesh.material.color.getHexString());
+    }
+
+    positionMoons(planetMesh) {
+        const pPos = planetMesh.userData.absolutePos, orbitRadius = (planetMesh.userData.size || 1) * 2.2;
+        const camDir = new THREE.Vector3(); this.camera.getWorldDirection(camDir);
+        const right = new THREE.Vector3().crossVectors(camDir, new THREE.Vector3(0,1,0)).normalize();
+        
+        const time = performance.now() * 0.00015;
+
+        this.moons.forEach(mm => {
+            if (mm.userData.parentId !== planetMesh.userData.id) { mm.material.opacity = 0; return; }
+            const idx = mm.userData.index;
+            const angle = ((idx / planetMesh.userData.moons.length) * Math.PI * 2) + time;
+            
+            mm.position.copy(pPos).add(
+                right.clone().multiplyScalar(Math.cos(angle) * orbitRadius)
+                .add(new THREE.Vector3(0,1,0).multiplyScalar(Math.sin(angle) * orbitRadius * 0.5))
+            );
+            
+            if (this.currentFocus === mm) {
+                mm.material.opacity = 1.0;
+                mm.material.color.setHex(0xffffff);
+                mm.material.emissive.setHex(0xffffff);
+            } else if (mm.userData.visited) {
+                mm.material.color.setHex(planetMesh.material.color.getHex());
+                mm.material.emissive.setHex(planetMesh.material.color.getHex());
+                mm.material.opacity = 0.5;
+            } else {
+                mm.material.color.setHex(0xffffff);
+                mm.material.emissive.setHex(0xffffff);
+                mm.material.opacity = 0.85;
+            }
+        });
+    }
+
+    focusPlanet(mesh) {
+        this.clearTweens();
+        this.currentFocus = mesh;
+        document.getElementById("back-btn").style.display = "block";
+        const camPos = mesh.userData.absolutePos.clone().add(new THREE.Vector3(0, 0, 10));
+        this.addTween(new TWEEN.Tween(this.camera.position).to(camPos, 1000));
+        this.addTween(new TWEEN.Tween(this.controls.target).to(mesh.userData.absolutePos, 1000));
+        this.nodes.forEach(m => this.addTween(new TWEEN.Tween(m.material).to({opacity: m === mesh ? 1 : 0.05}, 500)));
+        this.updatePanel(mesh.userData, mesh.material.color.getHexString());
+    }
+
+    focusMoon(moonMesh) {
+        this.clearTweens();
+        this.currentFocus = moonMesh;
+        moonMesh.userData.visited = true;
+
+        const parentPlanet = this.nodes.find(n => n.userData.id === moonMesh.userData.parentId);
+        if (parentPlanet) {
+            const pPos = parentPlanet.userData.absolutePos;
+            const mPos = moonMesh.position.clone();
+            const dir = new THREE.Vector3().subVectors(mPos, pPos).normalize();
+            const targetCamPos = mPos.clone().add(dir.multiplyScalar(4.5));
+            
+            this.addTween(new TWEEN.Tween(this.camera.position).to(targetCamPos, 1000));
+            this.addTween(new TWEEN.Tween(this.controls.target).to(mPos, 1000));
+        } else {
+            this.addTween(new TWEEN.Tween(this.camera.position).to(moonMesh.position.clone().add(new THREE.Vector3(0,0,4)), 1000));
+            this.addTween(new TWEEN.Tween(this.controls.target).to(moonMesh.position, 1000));
+        }
+        this.updatePanel(moonMesh.userData, "ffffff");
+    }
+
+    resetView() {
+        this.clearTweens();
+        
+        if (this.currentFocus && this.currentFocus.userData.isMoon) {
+            const parentPlanet = this.nodes.find(n => n.userData.id === this.currentFocus.userData.parentId);
+            if (parentPlanet) {
+                if (parentPlanet.userData.isFix) {
+                    this.focusFixstar(parentPlanet);
+                } else {
+                    this.focusPlanet(parentPlanet);
+                }
+                return;
+            }
+        }
+
+        this.currentFocus = null;
+        document.getElementById("back-btn").style.display = "none";
+        document.getElementById("panel").style.display = "none";
+        this.addTween(new TWEEN.Tween(this.camera.position).to({x:0, y:5, z:18}, 1000));
+        this.addTween(new TWEEN.Tween(this.controls.target).to({x:0, y:0, z:0}, 1000));
+        this.nodes.forEach(m => this.addTween(new TWEEN.Tween(m.material).to({opacity: 1}, 500)));
+        this.moons.forEach(mm => mm.material.opacity = 0);
+    }
+
+    animate() {
+        requestAnimationFrame(() => this.animate());
+        TWEEN.update();
+        this.controls.update();
+        
+        if (!this.currentFocus && !this.isUserInteracting) this.scene.rotation.y += 0.0005;
+        
+        this.updateOrbitLines();
+        
+        if (this.currentFocus) {
+            if (!this.currentFocus.userData.isMoon && this.currentFocus.userData.moons) {
+                this.positionMoons(this.currentFocus);
+            } else if (this.currentFocus.userData.isMoon) {
+                const parentPlanet = this.nodes.find(n => n.userData.id === this.currentFocus.userData.parentId);
+                if (parentPlanet) this.positionMoons(parentPlanet);
+            }
+        }
+
+        this.updateLabels();
+        this.renderer.render(this.scene, this.camera);
+    }
+
+    updateLabels() {
+        this.labelMap.forEach((item, id) => {
+            const m = item.mesh;
+            m.getWorldPosition(this.vec);
+            const projected = this.vec.project(this.camera);
+            
+            let visible = false;
+            if (projected.z < 1) {
+                if (item.isOrbital) {
+                    visible = this.currentFocus !== null && (this.currentFocus === m || this.currentFocus.userData.id === m.userData.parentId || (this.currentFocus.userData.isMoon && this.currentFocus.userData.parentId === m.userData.parentId));
+                } else {
+                    visible = this.currentFocus === null || m === this.currentFocus;
+                }
+            }
+
+            item.element.style.display = visible ? "block" : "none";
+            if (visible) {
+                item.element.style.left = ((projected.x * 0.5 + 0.5) * window.innerWidth) + "px";
+                item.element.style.top = ((-projected.y * 0.5 + 0.5) * window.innerHeight) + "px";
+            }
+        });
+    }
+}
+</script>
+</body>
+</html>
